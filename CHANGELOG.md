@@ -1,0 +1,10 @@
+# Changelog
+
+## 1.0.0 (2026-12-03)
+- `/meal-planner <wishes>`: plans a Monday-to-Sunday menu around who's eating, allergies, diet, dislikes, weeknight cooking time and a grocery budget, with planned leftover nights and ingredients shared across meals.
+- One merged grocery list: amounts scaled and units converted, pantry items moved to "check you have", grouped by aisle, priced in whole packs with a note of how much stays in the pantry.
+- Safety checks: allergens (including hidden ones like wheat in soy sauce or shrimp in curry paste), diets (vegetarian, vegan, pescatarian, halal, no beef or pork, gluten-free, dairy-free, low-carb), slow weeknight meals, perishables late in the week, budget.
+- Private **Meal Planner** dashboard artifact: tonight's dinner, seven day cards with recipes, a grocery checklist by aisle and a budget meter.
+- Cheapest store for the priciest lines, handing off to the price-watch skill when installed; never orders without a yes.
+- Optional Saturday planning and daily dinner nudges.
+- Scripts: `meals.py` (`new`, `check`, `list`), `check_update.py`; price table in `assets/prices.json`. Tests in `tests/`, evals in `evals/`.

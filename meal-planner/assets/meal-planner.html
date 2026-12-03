@@ -1,0 +1,307 @@
+<title>Meal Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a kitchen-table week. Header with week switcher and budget meter, tonight card, seven day cards, then the grocery list by aisle. */
+:root {
+  --bg: #f6f3ec; --surface: #fffdf8; --fg: #23211b; --muted: #6a665b; --line: #e2dccf;
+  --accent: #3f6b3a; --accent-soft: #e4eedf; --warm: #b4451f; --warm-soft: #f8e4d9; --done: #8a857a; --over: #b4451f;
+  --serif: "Fraunces", Georgia, serif; --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151612; --surface: #1d1f19; --fg: #ebe8df; --muted: #a29e92; --line: #33352c;
+  --accent: #9ccc8f; --accent-soft: #223020; --warm: #f0996f; --warm-soft: #3a2218; --done: #7d796f; --over: #f0996f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #151612; --surface: #1d1f19; --fg: #ebe8df; --muted: #a29e92; --line: #33352c;
+  --accent: #9ccc8f; --accent-soft: #223020; --warm: #f0996f; --warm-soft: #3a2218; --done: #7d796f; --over: #f0996f; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.45;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)) }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 24px }
+h1 { font-family: var(--serif); font-weight: 650; font-size: 2rem; margin: 0; letter-spacing: -0.01em }
+h2 { font-size: 0.78rem; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600 }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px }
+.sub { color: var(--muted); margin: 4px 0 0 }
+.nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.meter { min-width: 240px; display: grid; gap: 6px }
+.meter .nums { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums }
+.meter .big { font-family: var(--serif); font-size: 1.4rem }
+.bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px }
+.bar.over i { background: var(--over) }
+.small { font-size: 0.8rem; color: var(--muted) }
+.note { padding: 10px 14px; border-radius: 8px; background: var(--warm-soft); border: 1px solid var(--line) }
+.tonight { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warm); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px }
+.tonight .name { font-family: var(--serif); font-size: 1.35rem; font-weight: 650 }
+.tonight ol { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 2px }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; min-width: 0 }
+.day.today { border-color: var(--warm); box-shadow: 0 0 0 1px var(--warm) inset }
+.day.empty { background: transparent; border-style: dashed }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
+.day-name { font-family: var(--serif); font-weight: 650; font-size: 1.1rem }
+.day-date { font-size: 0.78rem; color: var(--muted) }
+.badge { font-size: 0.7rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--warm-soft); color: var(--warm) }
+.badge.left { background: var(--accent-soft); color: var(--accent) }
+.meal { display: grid; gap: 3px; padding: 6px; border-radius: 6px; background: var(--bg) }
+.meal .row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start }
+.meal input { margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer }
+.meal .slot { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted) }
+.meal .title { font-weight: 600; overflow-wrap: anywhere; font-size: 0.93rem }
+.meal.cooked .title { color: var(--done); text-decoration: line-through }
+.meal .meta { font-size: 0.75rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+details summary { cursor: pointer; font-size: 0.78rem; color: var(--accent); list-style: none }
+details summary::-webkit-details-marker { display: none }
+details ul, details ol { margin: 4px 0 0; padding-left: 18px; font-size: 0.82rem; display: grid; gap: 1px }
+.empty-day { font-size: 0.85rem; color: var(--muted); font-style: italic }
+.groc-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px }
+.aisles { columns: 3 260px; column-gap: 16px }
+.aisle { break-inside: avoid; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 0 0 12px; display: grid; gap: 4px }
+.aisle h3 { margin: 0 0 4px; font-family: var(--serif); font-weight: 650; font-size: 1rem }
+.item { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 3px 2px; border-radius: 6px }
+.item input { margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer }
+.item label { cursor: pointer; overflow-wrap: anywhere; font-size: 0.92rem }
+.item .amt { color: var(--muted); font-size: 0.8rem }
+.item .cost { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums }
+.item.bought label { color: var(--done); text-decoration: line-through }
+.have { font-size: 0.88rem; color: var(--muted) }
+button { font: inherit; font-size: 0.82rem; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 5px 10px; cursor: pointer }
+button:hover { border-color: var(--accent) }
+button:disabled { opacity: 0.45; cursor: default }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; font-weight: 500 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; z-index: 5 }
+.blank { text-align: center; padding: 48px 16px; color: var(--muted); display: grid; gap: 8px; justify-items: center }
+.blank b { font-family: var(--serif); font-size: 1.3rem; color: var(--fg) }
+@media (max-width: 520px) { h1 { font-size: 1.6rem } .meter { min-width: 0; width: 100% } }
+</style>
+
+<main>
+  <header class="top">
+    <div>
+      <h1>Meal Planner</h1>
+      <p class="sub" id="sub">Your week of meals and the groceries for it.</p>
+    </div>
+    <div class="nav">
+      <button id="prev" aria-label="Previous week">←</button>
+      <button id="this">This week</button>
+      <button id="next" aria-label="Next week">→</button>
+    </div>
+  </header>
+
+  <p class="note" id="status" hidden></p>
+
+  <section id="blank" class="blank" hidden>
+    <b>No meals planned yet</b>
+    <span>Ask Claude: “plan my meals for the week”. The plan and grocery list will appear here.</span>
+  </section>
+
+  <section id="week" hidden>
+    <div class="top" style="align-items:center">
+      <div id="who" class="small"></div>
+      <div class="meter" id="meter">
+        <div class="nums"><span><span class="big" id="est">–</span> <span class="small">estimated</span></span><span class="small" id="budget"></span></div>
+        <div class="bar" id="bar"><i id="fill" style="width:0"></i></div>
+        <div class="small" id="per"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tonight-wrap" hidden>
+    <h2>Tonight</h2>
+    <div class="tonight" id="tonight"></div>
+  </section>
+
+  <section id="days-wrap" hidden>
+    <h2>The week</h2>
+    <div class="days" id="days"></div>
+  </section>
+
+  <section id="groc-wrap" hidden>
+    <div class="groc-head">
+      <h2>Grocery list</h2>
+      <span class="small"><span id="g-count"></span> · <button class="link" id="hide-bought">Hide bought</button></span>
+    </div>
+    <div class="aisles" id="aisles"></div>
+    <p class="have" id="have" hidden></p>
+  </section>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
+  const toast = (m) => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2400) };
+  const status = (m) => { $('status').textContent = m || ''; $('status').hidden = !m };
+  const DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1) };
+  const isoWeek = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${pad(Math.ceil(((t - y0) / 864e5 + 1) / 7))}` };
+  const fmtDate = (s) => { try { return parse(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) } catch { return s } };
+  const money = (n, cur) => { if (n == null || isNaN(n)) return '–'; try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || 'USD', maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n) } catch { return (cur || '$') + ' ' + Number(n).toFixed(2) } };
+  const today = ymd(new Date());
+  let hideBought = false;
+  try { hideBought = localStorage.getItem('mp-hide') === '1' } catch {}
+
+  let db = null, canWrite = false, weeks = [], current = null, writing = false;
+
+  const weekDates = (w) => { const out = []; const s = parse(w.start || today); const mon = new Date(s); mon.setDate(s.getDate() - ((s.getDay() + 6) % 7)); for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(mon.getDate() + i); out.push(ymd(d)) } return out };
+  const groceryItems = (w) => (w.groceries && Array.isArray(w.groceries.items)) ? w.groceries.items : (Array.isArray(w.groceries) ? w.groceries : []);
+
+  async function save(w, patch, msg) {
+    if (!db || !canWrite) { toast('You can view this planner but not change it.'); return }
+    if (writing) { toast('Saving, one moment…'); return }
+    writing = true;
+    try { await db.doc('weeks/' + w.id).update({ ...patch, updated: new Date().toISOString() }); if (msg) toast(msg) }
+    catch (e) { toast(e?.code === 'not_granted' || e?.code === 'permission_denied' ? 'You can view this planner but not change it.' : 'Could not save. Try again.') }
+    finally { writing = false }
+  }
+
+  function mealDetails(m, byId) {
+    const src = m.leftover_of ? byId[m.leftover_of] : m;
+    if (!src || (!(src.ingredients || []).length && !(src.steps || []).length)) return null;
+    const d = el('details');
+    d.append(el('summary', null, m.leftover_of ? 'From ' + (src.name || 'earlier') : 'Ingredients & steps'));
+    if (!m.leftover_of && (src.ingredients || []).length) {
+      const ul = el('ul');
+      for (const i of src.ingredients) { const t = typeof i === 'string' ? i : [i.qty, i.unit === 'to taste' ? '' : i.unit, i.item].filter(x => x != null && x !== '').join(' ') + (i.unit === 'to taste' ? ', to taste' : ''); ul.append(el('li', null, t)) }
+      d.append(ul);
+    }
+    if ((src.steps || []).length) { const ol = el('ol'); for (const s of src.steps) ol.append(el('li', null, s)); d.append(ol) }
+    return d;
+  }
+
+  function mealCard(w, m, byId) {
+    const box = el('div', 'meal' + (m.cooked ? ' cooked' : ''));
+    const row = el('div', 'row');
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!m.cooked; cb.disabled = !canWrite;
+    cb.setAttribute('aria-label', (m.cooked ? 'Cooked: ' : 'Mark cooked: ') + (m.name || 'meal'));
+    cb.onchange = () => { const meals = (w.meals || []).map(x => x.id === m.id ? { ...x, cooked: cb.checked } : x); save(w, { meals }, cb.checked ? 'Marked cooked' : 'Unmarked') };
+    const body = el('div');
+    if (m.slot && m.slot !== 'dinner') body.append(el('div', 'slot', m.slot));
+    body.append(el('div', 'title', m.name || 'Meal'));
+    const meta = el('div', 'meta');
+    if (m.leftover_of) meta.append(el('span', 'badge left', 'leftovers'));
+    if (m.skipped) meta.append(el('span', 'badge', 'skipped'));
+    if (m.mins) meta.append(el('span', null, m.mins + ' min'));
+    if (m.servings && !m.leftover_of) meta.append(el('span', null, 'serves ' + m.servings));
+    if (meta.childNodes.length) body.append(meta);
+    const det = mealDetails(m, byId); if (det) body.append(det);
+    row.append(cb, body); box.append(row);
+    return box;
+  }
+
+  function render() {
+    const w = weeks.find(x => x.id === current);
+    const i = weeks.findIndex(x => x.id === current);
+    $('prev').disabled = i <= 0; $('next').disabled = i < 0 || i >= weeks.length - 1;
+    const has = !!w;
+    $('blank').hidden = has || !db; for (const id of ['week', 'days-wrap', 'groc-wrap']) $(id).hidden = !has;
+    if (!has) { $('tonight-wrap').hidden = true; $('sub').textContent = 'Your week of meals and the groceries for it.'; return }
+
+    const dates = weekDates(w);
+    $('sub').textContent = `Week of ${fmtDate(dates[0])} – ${fmtDate(dates[6])}`;
+    const who = [];
+    if (w.people) who.push(w.people + (w.people === 1 ? ' person' : ' people'));
+    const diet = [].concat(w.diet || []).filter(Boolean); if (diet.length) who.push(diet.join(', '));
+    const alg = [].concat(w.allergies || []).filter(Boolean); if (alg.length) who.push('no ' + alg.join(', no '));
+    $('who').textContent = who.join(' · ');
+
+    const total = w.groceries?.total || {}; const cur = w.currency || w.groceries?.currency || 'USD';
+    const est = total.trip;
+    $('est').textContent = money(est, cur);
+    $('budget').textContent = w.budget ? 'of ' + money(w.budget, cur) + ' budget' : '';
+    const pct = w.budget && est != null ? Math.min(100, est / w.budget * 100) : (est != null ? 100 : 0);
+    $('fill').style.width = pct + '%';
+    $('bar').classList.toggle('over', !!(w.budget && est > w.budget));
+    $('bar').setAttribute('role', 'img'); $('bar').setAttribute('aria-label', w.budget ? `${Math.round(est / w.budget * 100)}% of budget` : 'estimated cost');
+    $('meter').hidden = est == null;
+    const meals = w.meals || [];
+    const cooked = meals.filter(m => !m.leftover_of);
+    const servings = cooked.reduce((s, m) => s + (m.servings || w.people || 2), 0);
+    $('per').textContent = total.used != null && servings ? `≈ ${money(total.used / servings, cur)} a serving` + (total.trip - total.used >= 1 ? ` · ${money(total.trip - total.used, cur)} stays in the pantry` : '') : '';
+
+    const byId = Object.fromEntries(meals.map(m => [m.id, m]));
+    const tonight = meals.filter(m => m.day === today).sort((a, b) => SLOTS.indexOf(b.slot || 'dinner') - SLOTS.indexOf(a.slot || 'dinner'))[0];
+    $('tonight-wrap').hidden = !tonight;
+    if (tonight) {
+      const t = $('tonight'); t.replaceChildren();
+      t.append(el('div', 'name', tonight.name || 'Dinner'));
+      const src = tonight.leftover_of ? byId[tonight.leftover_of] : tonight;
+      const bits = []; if (tonight.leftover_of) bits.push('leftovers' + (src ? ' from ' + fmtDate(src.day) : '')); else { if (tonight.mins) bits.push(tonight.mins + ' minutes'); if (tonight.servings) bits.push('serves ' + tonight.servings) }
+      if (tonight.cooked) bits.push('done ✓');
+      if (bits.length) t.append(el('div', 'small', bits.join(' · ')));
+      if (!tonight.leftover_of && (tonight.steps || []).length) { const ol = el('ol'); for (const s of tonight.steps) ol.append(el('li', null, s)); t.append(ol) }
+    }
+
+    const days = $('days'); days.replaceChildren();
+    dates.forEach((d, k) => {
+      const list = meals.filter(m => m.day === d).sort((a, b) => SLOTS.indexOf(a.slot || 'dinner') - SLOTS.indexOf(b.slot || 'dinner'));
+      const card = el('article', 'day' + (d === today ? ' today' : '') + (list.length ? '' : ' empty'));
+      const head = el('div', 'day-head'); const l = el('div'); l.append(el('span', 'day-name', DAYN[k]), document.createTextNode(' '), el('span', 'day-date', fmtDate(d)));
+      head.append(l); if (d === today) head.append(el('span', 'badge', 'today'));
+      card.append(head);
+      if (!list.length) card.append(el('div', 'empty-day', 'Nothing planned'));
+      for (const m of list) card.append(mealCard(w, m, byId));
+      days.append(card);
+    });
+
+    const items = groceryItems(w);
+    const buy = items.filter(x => !x.have && !x.staple);
+    const got = buy.filter(x => x.bought).length;
+    $('g-count').textContent = buy.length ? `${got} of ${buy.length} bought` : 'No list yet';
+    $('hide-bought').textContent = hideBought ? 'Show bought' : 'Hide bought';
+    const aisles = $('aisles'); aisles.replaceChildren();
+    const groups = new Map();
+    for (const x of buy) { if (hideBought && x.bought) continue; const a = x.aisle || 'Other'; if (!groups.has(a)) groups.set(a, []); groups.get(a).push(x) }
+    for (const [a, list] of groups) {
+      const box = el('div', 'aisle'); box.append(el('h3', null, a));
+      for (const x of list) {
+        const row = el('div', 'item' + (x.bought ? ' bought' : ''));
+        const id = 'g-' + (x.item || '').replace(/[^a-z0-9]+/gi, '-');
+        const cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = !!x.bought; cb.disabled = !canWrite;
+        cb.onchange = () => { const list2 = items.map(y => y.item === x.item ? { ...y, bought: cb.checked } : y); const g = Array.isArray(w.groceries) ? list2 : { ...(w.groceries || {}), items: list2 }; save(w, { groceries: g }) };
+        const lab = el('label'); lab.htmlFor = id; lab.append(document.createTextNode((x.item || '').replace(/^./, c => c.toUpperCase())));
+        if (x.amount) { lab.append(document.createTextNode(' ')); lab.append(el('span', 'amt', x.amount)) }
+        row.append(cb, lab, el('span', 'cost', x.trip ? money(x.trip, cur) : ''));
+        box.append(row);
+      }
+      aisles.append(box);
+    }
+    if (buy.length && !groups.size) aisles.append(el('p', 'small', 'Everything is bought.'));
+    const have = items.filter(x => x.have || x.staple).map(x => x.item);
+    $('have').hidden = !have.length; $('have').textContent = 'Check you have: ' + have.join(', ');
+  }
+
+  const go = (delta) => { const i = weeks.findIndex(w => w.id === current); const n = weeks[i + delta]; if (n) { current = n.id; render() } };
+  $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+  $('this').onclick = () => { const now = isoWeek(new Date()); current = weeks.some(w => w.id === now) ? now : (weeks[weeks.length - 1]?.id || null); render() };
+  $('hide-bought').onclick = () => { hideBought = !hideBought; try { localStorage.setItem('mp-hide', hideBought ? '1' : '0') } catch {} render() };
+
+  render();
+  (async () => {
+    const api = window.claude && window.claude.use ? window.claude.use : null;
+    try { db = api ? await api('db') : null } catch { db = null }
+    if (!db) { status('Open this page in Claude to see your meal plan.'); $('blank').hidden = false; return }
+    canWrite = true;
+    try { const user = await api('user'); const c = await user?.can?.('data.write'); if (c === false) canWrite = false } catch {}
+    let loaded = false;
+    const timer = setTimeout(() => { if (!loaded) status('Your meal plan can’t be reached yet. It will appear when the connection returns.') }, 10000);
+    db.collection('weeks').onSnapshot((snap) => {
+      if (!snap.metadata?.fromCache) { loaded = true; clearTimeout(timer); status('') }
+      weeks = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(w => w && w.start).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      if (!weeks.some(w => w.id === current)) {
+        const now = isoWeek(new Date());
+        const mine = weeks.find(w => w.id === now) || [...weeks].reverse().find(w => w.start <= today) || weeks[0];
+        current = mine ? mine.id : null;
+      }
+      render();
+    }, () => { clearTimeout(timer); status('The meal plan stopped updating. Reload the page to reconnect.') });
+  })();
+})();
+</script>

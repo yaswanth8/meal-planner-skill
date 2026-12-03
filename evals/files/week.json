@@ -1,0 +1,16 @@
+{"week": "2026-W50", "start": "2026-12-07", "people": 2, "budget": 90, "currency": "USD", "diet": ["vegetarian"], "allergies": ["peanut"], "pantry": ["rice", "cumin"],
+ "meals": [
+  {"id": "m1", "day": "2026-12-07", "slot": "dinner", "name": "Chickpea spinach curry", "servings": 4, "mins": 30,
+   "ingredients": [{"item": "chickpeas", "qty": 2, "unit": "can"}, {"item": "coconut milk", "qty": 1, "unit": "can"}, {"item": "baby spinach", "qty": 4, "unit": "cup"},
+                   {"item": "onion", "qty": 1}, {"item": "garlic", "qty": 3, "unit": "cloves"}, {"item": "curry paste", "qty": 2, "unit": "tbsp"}, {"item": "rice", "qty": 1.5, "unit": "cup"}]},
+  {"id": "m2", "day": "2026-12-08", "slot": "dinner", "name": "Chickpea spinach curry (leftovers)", "leftover_of": "m1"},
+  {"id": "m3", "day": "2026-12-09", "slot": "dinner", "name": "Black bean tacos", "servings": 2, "mins": 20,
+   "ingredients": [{"item": "black beans", "qty": 1, "unit": "can"}, {"item": "corn tortillas", "qty": 6}, {"item": "onion", "qty": 0.5}, {"item": "avocado", "qty": 1},
+                   {"item": "lime", "qty": 1}, {"item": "cheddar", "qty": 2, "unit": "oz"}, {"item": "cumin", "qty": 1, "unit": "tsp"}, {"item": "salsa", "qty": 0.5, "unit": "cup"}]},
+  {"id": "m4", "day": "2026-12-10", "slot": "dinner", "name": "Veggie fried rice", "servings": 2, "mins": 25,
+   "ingredients": [{"item": "rice", "qty": 1, "unit": "cup"}, {"item": "eggs", "qty": 3}, {"item": "frozen peas", "qty": 1, "unit": "cup"}, {"item": "carrots", "qty": 2},
+                   {"item": "green onion", "qty": 1, "unit": "bunch"}, {"item": "soy sauce", "qty": 3, "unit": "tbsp"}, {"item": "garlic", "qty": 2, "unit": "cloves"}]},
+  {"id": "m5", "day": "2026-12-12", "slot": "dinner", "name": "Mushroom pasta", "servings": 2, "mins": 25,
+   "ingredients": [{"item": "pasta", "qty": 8, "unit": "oz"}, {"item": "mushrooms", "qty": 8, "unit": "oz"}, {"item": "parmesan", "qty": 1, "unit": "oz"}, {"item": "garlic", "qty": 2, "unit": "cloves"},
+                   {"item": "baby spinach", "qty": 2, "unit": "cup"}, {"item": "butter", "qty": 2, "unit": "tbsp"}, {"item": "salt", "unit": "to taste"}]}
+ ]}

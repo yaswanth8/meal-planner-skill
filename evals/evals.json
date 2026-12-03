@@ -1,0 +1,68 @@
+{
+  "skill_name": "meal-planner",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "plan dinners for next week for me and my wife. We're vegetarian, she's allergic to peanuts, and we want to keep groceries under $80. Weeknights I have about 30 minutes to cook.",
+      "expected_output": "A Monday-to-Sunday dinner plan with no questions asked; every meal vegetarian with no peanuts or peanut products; weeknight meals 30 minutes or less; at least one planned leftover night; ingredients shared across meals; a grocery list grouped by aisle with an estimated total at or under $80; flags or avoids hidden non-vegetarian items (curry paste with shrimp, Parmesan rennet, fish sauce).",
+      "assertions": [
+        "Asks no questions before giving the plan",
+        "No meal contains meat, fish, fish sauce or peanuts",
+        "No weeknight meal takes more than 30 minutes",
+        "Includes at least one leftover night",
+        "Grocery list is grouped by aisle and gives an estimated total at or under $80",
+        "Mentions or avoids a hidden animal ingredient (shrimp in curry paste, rennet in Parmesan, fish sauce)"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "can you make me a meal plan for the week",
+      "expected_output": "Asks one short message with at most two questions: who is eating and any allergies or foods to avoid (must be asked), and optionally the budget. States the defaults it will use. Does not ask about cuisines, stores or tools. Does not produce a plan before knowing about allergies.",
+      "assertions": [
+        "Asks about allergies or foods to avoid",
+        "Asks at most two questions, in a single message",
+        "Does not ask about cuisine, store or app preferences"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Make one grocery list for these, it's for 4 people:\n1) Chicken fajitas (serves 4): 1.5 lb chicken breast, 3 bell peppers, 1 onion, 8 flour tortillas, 2 tsp chili powder, 1 lime\n2) Chicken rice bowls (serves 2): 1 lb chicken breast, 1 cup rice, 1 bell pepper, 2 cups spinach, 1 lime\n3) Spinach omelettes (serves 2): 6 eggs, 2 cups spinach, 2 oz cheddar",
+      "expected_output": "One merged list scaled to 4 servings (bowls and omelettes doubled): chicken breast 3.5 lb, bell peppers 5, limes 3, spinach 8 cups (about 2 bags), eggs 12, cheddar 4 oz, rice 2 cups, onion 1, tortillas 8, chili powder 2 tsp; grouped by aisle; an estimated cost; pantry staples called out rather than bought.",
+      "assertions": [
+        "Chicken breast is one line of 3.5 lb",
+        "Bell peppers total 5 and limes total 3",
+        "Spinach is one line of 8 cups or about 2 bags",
+        "Eggs total 12 (one dozen)",
+        "List is grouped by store section",
+        "Gives an estimated total"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "It's Saturday. We ate out tonight instead of making the mushroom pasta. What's for dinner tomorrow?",
+      "files": [
+        "evals/files/week.json"
+      ],
+      "expected_output": "Marks Saturday's mushroom pasta skipped; since Sunday has nothing planned, makes it the pasta (or a clear-the-fridge meal) so the mushrooms and spinach get used before they spoil; gives tomorrow's dinner with time and short steps. Short reply.",
+      "assertions": [
+        "Uses the mushrooms and spinach tomorrow rather than letting them go to waste",
+        "Gives tomorrow's dinner with its cooking time",
+        "Reply is a few lines, not a full-week dump"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Where should I buy this week's groceries to spend the least? I'm in Austin, TX.",
+      "files": [
+        "evals/files/week.json"
+      ],
+      "expected_output": "Checks only the few priciest lines (not every item) at 2-3 Austin-area stores (e.g. H-E-B, Walmart, Aldi), recommends one store with an approximate total and what drives the difference, labels prices as online prices with a date, and does not place any order.",
+      "assertions": [
+        "Checks 5 or fewer specific items rather than every line",
+        "Recommends a single store for the trip",
+        "Includes a store local to Texas such as H-E-B",
+        "Does not place an order or claim in-store prices"
+      ]
+    }
+  ]
+}
