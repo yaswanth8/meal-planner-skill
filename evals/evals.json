@@ -63,6 +63,34 @@
         "Includes a store local to Texas such as H-E-B",
         "Does not place an order or claim in-store prices"
       ]
+    },
+    {
+      "id": 6,
+      "name": "use-up-fridge",
+      "prompt": "plan dinners for next week for 2, vegetarian. I still have a bag of spinach that goes off tuesday, a block of feta and 2 cans of chickpeas",
+      "files": [],
+      "expected_output": "A plan that uses the spinach on Monday or Tuesday and the feta and chickpeas during the week; the grocery list does not ask to buy chickpeas; on_hand recorded.",
+      "assertions": [
+        "Spinach is used in a meal on or before Tuesday",
+        "Feta and chickpeas are both used in the plan",
+        "The grocery list does not include chickpeas to buy (or only extra beyond the 2 cans on hand)",
+        "No meat or fish in any meal"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "prep-plan",
+      "prompt": "make the grocery list and tell me what to prep on sunday",
+      "files": [
+        "evals/files/week.json"
+      ],
+      "expected_output": "Grocery list by aisle plus a short shopping-day prep plan (cook rice once for the meals that use it, chop onions ahead).",
+      "assertions": [
+        "Gives a grocery list grouped by aisle",
+        "Gives a short prep list for shopping day",
+        "Prep list mentions cooking rice once for more than one meal",
+        "Prep plan is under about 8 lines"
+      ]
     }
   ]
 }

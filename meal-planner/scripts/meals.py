@@ -15,6 +15,16 @@ Usage:
       takes out what is in the pantry, groups by aisle, and estimates the cost from
       assets/prices.json, counting whole packs ("trip") and the share used ("used").
       Prints the grocery JSON, or a Markdown checklist with --md.
+      Food already in the fridge goes in the week's "on_hand" list ([{"item", "qty", "unit", "use_by"}]):
+      its amount is taken off the list, and check warns when an on-hand item with a use_by date is
+      not used, or is used after that date.
+  python3 meals.py prep week.json [--md]
+      A prep plan: grains to cook once for several meals, what to chop ahead and for which meals,
+      and meat or fish for later in the week to freeze on shopping day and thaw the night before.
+  python3 meals.py ideas weeks.json [--today 2026-12-10] [--md]
+      From past weeks (a list of week docs, or {"<id>": week}): favorites (rating 4-5 or "loved")
+      not cooked in the last 3 weeks, and meals rated 1-2 or "no" to leave out.
+      A meal's rating is set when the user says how it went.
 
 Week doc: {"start": "2026-12-07", "people": 2, "budget": 120, "currency": "USD",
   "meals": [{"id": "m1", "day": "2026-12-07", "slot": "dinner", "name": "Chickpea curry",
@@ -237,6 +247,16 @@ def check(week, settings):
         except (ValueError, KeyError):
             pass
 
+    for oh in as_list(week.get("on_hand")):
+        if not isinstance(oh, dict) or not oh.get("use_by"):
+            continue
+        uses = [m for m in meals if not m.get("leftover_of")
+                and any(word_hit(t, [oh.get("item", "").lower()]) for t in meal_texts(m))]
+        if not uses:
+            warnings.append(f"on hand: {oh['item']} (use by {oh['use_by']}) is in no meal; build one around it")
+        elif min(m.get("day") or "9999" for m in uses) > oh["use_by"]:
+            warnings.append(f"on hand: {oh['item']} is used {min(m.get('day') for m in uses)}, after its use-by {oh['use_by']}; move that meal earlier")
+
     g = grocery(week, settings)
     budget = h.get("budget")
     if budget and g["total"]["trip"] > budget:
@@ -403,16 +423,47 @@ def grocery(week, settings, prices_path=None):
                 continue
             line["qty"][unit] = line["qty"].get(unit, 0) + q
 
+    on_hand = {}
+    for oh in as_list(week.get("on_hand")):
+        oh = oh if isinstance(oh, dict) else {"item": str(oh)}
+        n = canon(oh.get("item", ""), items, aliases)
+        if n:
+            on_hand[n] = oh
     out, total_trip, total_used, unpriced = [], 0.0, 0.0, []
     for name, line in merged.items():
         entry = dict(items.get(name, {}))
         entry.update(overrides.get(name, {}))
+        used_on_hand = False
+        if name in on_hand:
+            oh = on_hand[name]
+            used_on_hand = True
+            if oh.get("qty") in (None, ""):
+                line["qty"], line["notes"] = {}, {"on hand"}
+            else:
+                left = float(oh["qty"])
+                ou = unit_of(oh.get("unit"))
+                for u in list(line["qty"]):
+                    have = to_unit(left, ou, u, entry)
+                    if have is None:
+                        continue
+                    take = min(have, line["qty"][u])
+                    line["qty"][u] -= take
+                    back = to_unit(take, u, ou, entry)
+                    left -= back if back is not None else left
+                    if line["qty"][u] <= 1e-6:
+                        del line["qty"][u]
+                if not line["qty"]:
+                    line["notes"] = {"on hand"}
         aisle = entry.get("aisle") or guess_aisle(name)
         rec = {"item": name, "amount": show_amount(line["qty"], h.get("units"), entry) or "some", "aisle": aisle,
                "meals": line["meals"], "have": name in pantry, "staple": name in staples and name not in pantry,
                "packs": None, "pack": None, "trip": 0.0, "used": 0.0, "priced": False}
         if line["notes"] and not line["qty"]:
-            rec["amount"] = "to taste"
+            rec["amount"] = "on hand" if "on hand" in line["notes"] else "to taste"
+        if used_on_hand:
+            rec["on_hand"] = True
+            if not line["qty"]:
+                rec["have"] = True
         given = next((i.get("est") for m in meals for i in (m.get("ingredients") or [])
                       if isinstance(i, dict) and i.get("est") and canon(i.get("item", ""), items, aliases) == name), None)
         if given is not None:
@@ -504,6 +555,83 @@ def markdown(g):
     return "\n".join(lines).strip()
 
 
+# ---------------------------------------------------------------- prep plan and ideas
+
+GRAINS = ["rice", "quinoa", "farro", "barley", "lentils", "couscous", "bulgur"]
+CHOP = ["onion", "red onion", "garlic", "bell pepper", "carrot", "celery", "ginger", "green onion", "scallion",
+        "cilantro", "parsley", "zucchini", "broccoli", "cauliflower", "cabbage", "mushroom", "mushrooms"]
+
+
+def prep(week):
+    meals = [m for m in week.get("meals") or [] if not m.get("leftover_of")]
+    try:
+        start = dt.date.fromisoformat(week.get("start") or "")
+    except ValueError:
+        start = None
+    grains, chop, freeze = {}, {}, []
+    for m in sorted(meals, key=lambda m: m.get("day", "")):
+        day = m.get("day", "")
+        for i in m.get("ingredients") or []:
+            i = i if isinstance(i, dict) else {"item": str(i)}
+            name = i.get("item", "").lower()
+            g = word_hit(name, GRAINS)
+            if g and not word_hit(name, ["vinegar", "flour", "noodle", "noodles", "paper", "wine"]):
+                grains.setdefault(g, []).append(f"{day} {m.get('name')}")
+            c = word_hit(name, CHOP)
+            if c and "powder" not in name and "dried" not in name:
+                chop.setdefault(c, []).append(day)
+            if start and day and word_hit(name, MEAT + FISH) and "frozen" not in name and "canned" not in name \
+                    and word_hit(name, ["tuna", "sardine", "anchovy"]) is None:
+                d = dt.date.fromisoformat(day)
+                if (d - start).days >= 3:
+                    freeze.append({"item": i.get("item"), "meal": m.get("name"), "day": day,
+                                   "thaw": (d - dt.timedelta(days=1)).isoformat()})
+    batch = [{"task": f"Cook {g} once for {len(w)} meals", "for": w} for g, w in grains.items() if len(w) > 1]
+    chops = [{"task": f"Chop {c} for {len(set(d))} days", "days": sorted(set(d))} for c, d in chop.items() if len(set(d)) > 1]
+    return {"shopping_day": batch + chops + [{"task": f"Freeze {f['item']} for {f['meal']} ({f['day']})"} for f in freeze],
+            "night_before": [{"date": f["thaw"], "task": f"Move {f['item']} from freezer to fridge for {f['meal']}"} for f in freeze]}
+
+
+def prep_markdown(p):
+    if not p["shopping_day"]:
+        return "No prep ahead needed this week."
+    out = ["**Shopping day prep (about 30-45 min)**"] + [f"- {t['task']}" for t in p["shopping_day"]]
+    if p["night_before"]:
+        out += ["", "**Night before**"] + [f"- {t['date']}: {t['task']}" for t in p["night_before"]]
+    return "\n".join(out)
+
+
+def rating_of(m):
+    r = m.get("rating")
+    if isinstance(r, str):
+        return {"loved": 5, "liked": 4, "ok": 3, "meh": 2, "no": 1}.get(r.lower())
+    return r if isinstance(r, (int, float)) else None
+
+
+def ideas(weeks, today):
+    weeks = list(weeks.values()) if isinstance(weeks, dict) else list(weeks)
+    last, best, avoid = {}, {}, {}
+    for w in weeks:
+        for m in w.get("meals") or []:
+            if m.get("leftover_of"):
+                continue
+            key = re.sub(r"\(.*?\)", "", m.get("name", "")).strip()
+            k = key.lower()
+            if m.get("cooked") or m.get("rating") is not None:
+                last[k] = max(last.get(k, ""), m.get("day", ""))
+            r = rating_of(m)
+            if r is not None and r >= 4:
+                best[k] = (key, m)
+            if r is not None and r <= 2:
+                avoid[k] = key
+    cutoff = (today - dt.timedelta(days=21)).isoformat()
+    fav = [{"name": key, "last_cooked": last.get(k), "mins": m.get("mins"), "ingredients": m.get("ingredients")}
+           for k, (key, m) in best.items() if k not in avoid and (last.get(k) or "") < cutoff]
+    recent = [k for k, d in last.items() if d >= (today - dt.timedelta(days=7)).isoformat()]
+    return {"favorites_due": sorted(fav, key=lambda x: x["last_cooked"] or ""), "avoid": sorted(avoid.values()),
+            "cooked_last_7_days": sorted(recent)}
+
+
 def new(start, settings):
     d = dt.date.fromisoformat(start)
     monday = d - dt.timedelta(days=d.weekday())
@@ -518,12 +646,13 @@ def new(start, settings):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["new", "check", "list"])
+    ap.add_argument("cmd", choices=["new", "check", "list", "prep", "ideas"])
     ap.add_argument("week", nargs="?")
     ap.add_argument("--start")
     ap.add_argument("--settings")
     ap.add_argument("--prices")
     ap.add_argument("--md", action="store_true")
+    ap.add_argument("--today")
     a = ap.parse_args()
     settings = load(a.settings)
     if a.cmd == "new":
@@ -532,6 +661,18 @@ def main():
     if not a.week:
         sys.exit("give the week JSON file")
     week = load(a.week)
+    if a.cmd == "ideas":
+        r = ideas(week, dt.date.fromisoformat(a.today) if a.today else dt.date.today())
+        if a.md:
+            print(("Favorites due again: " + ", ".join(f"{f['name']} (last {f['last_cooked'] or 'a while ago'})" for f in r["favorites_due"]) + "."
+                   if r["favorites_due"] else "No favorites due yet.") + (f" Leave out: {', '.join(r['avoid'])}." if r["avoid"] else ""))
+        else:
+            print(json.dumps(r, indent=1, ensure_ascii=False))
+        return
+    if a.cmd == "prep":
+        p = prep(week)
+        print(prep_markdown(p) if a.md else json.dumps(p, indent=1, ensure_ascii=False))
+        return
     if a.cmd == "check":
         print(json.dumps(check(week, settings), indent=1, ensure_ascii=False))
     else:

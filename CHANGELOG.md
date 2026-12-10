@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-10)
+- **Fridge first**: the week's `on_hand` list (with optional `use_by`) is subtracted from the grocery list; `check` warns when on-hand food is unused or used after its use-by date.
+- **Prep plan**: `meals.py prep` gives a shopping-day prep list (grains cooked once for several meals, chopping ahead, meat or fish to freeze) and night-before thaw reminders.
+- **Favorites**: meals carry a `rating`; `meals.py ideas` brings back loved meals not cooked in 3 weeks and lists "not again" meals to leave out. Thumbs up/down on cooked meals in the dashboard.
+- SKILL.md tightened; 3 new tests, 2 new evals.
+
 ## 1.0.0 (2026-12-03)
 - `/meal-planner <wishes>`: plans a Monday-to-Sunday menu around who's eating, allergies, diet, dislikes, weeknight cooking time and a grocery budget, with planned leftover nights and ingredients shared across meals.
 - One merged grocery list: amounts scaled and units converted, pantry items moved to "check you have", grouped by aisle, priced in whole packs with a note of how much stays in the pantry.

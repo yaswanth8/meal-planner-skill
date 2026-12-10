@@ -135,5 +135,45 @@ class Update(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), "")
 
 
+
+class NewInV11(unittest.TestCase):
+    def test_on_hand_reduces_list_and_use_by(self):
+        week = {"start": "2026-12-07", "people": 2, "currency": "USD",
+                "on_hand": [{"item": "chickpeas", "qty": 1, "unit": "can"}, {"item": "coconut milk"},
+                            {"item": "spinach", "qty": 2, "unit": "cup", "use_by": "2026-12-08"},
+                            {"item": "feta", "qty": 4, "unit": "oz", "use_by": "2026-12-09"}],
+                "meals": [meal("m1", "2026-12-07", "Chickpea curry", [{"item": "chickpeas", "qty": 2, "unit": "can"},
+                                                                      {"item": "coconut milk", "qty": 1, "unit": "can"}]),
+                          meal("m2", "2026-12-10", "Spinach pasta", [{"item": "baby spinach", "qty": 3, "unit": "cup"}, "pasta"])]}
+        g = json.loads(run("list", week_file(week)))
+        by = {r["item"]: r for r in g["items"]}
+        self.assertEqual((by["chickpeas"]["amount"], by["chickpeas"]["on_hand"]), ("1 can", True))
+        self.assertTrue(by["coconut milk"]["have"])
+        c = json.loads(run("check", week_file(week)))
+        self.assertTrue(any("feta" in w and "in no meal" in w for w in c["warnings"]))
+        self.assertTrue(any("spinach" in w and "after its use-by" in w for w in c["warnings"]))
+
+    def test_prep_plan(self):
+        week = {"start": "2026-12-07", "meals": [
+            meal("m1", "2026-12-07", "Curry", ["rice", "onion", {"item": "rice vinegar", "qty": 1}]),
+            meal("m2", "2026-12-09", "Fried rice", ["rice", "onion", "carrot"]),
+            meal("m3", "2026-12-11", "Salmon bowl", [{"item": "salmon fillet", "qty": 2}, "rice"])]}
+        p = json.loads(run("prep", week_file(week)))
+        tasks = [t["task"] for t in p["shopping_day"]]
+        self.assertIn("Cook rice once for 3 meals", tasks)
+        self.assertIn("Chop onion for 2 days", tasks)
+        self.assertEqual(p["night_before"][0]["date"], "2026-12-10")
+        self.assertIn("Night before", run("prep", week_file(week), "--md"))
+
+    def test_ideas_favorites_and_avoid(self):
+        weeks = [{"meals": [meal("a", "2026-11-02", "Shakshuka", ["egg"], cooked=True, rating="loved"),
+                            meal("b", "2026-11-03", "Tofu stir fry", ["tofu"], cooked=True, rating=2)]},
+                 {"meals": [meal("c", "2026-12-07", "Black bean tacos", ["black beans"], cooked=True, rating=5)]}]
+        r = json.loads(run("ideas", week_file(weeks), "--today", "2026-12-10"))
+        self.assertEqual([f["name"] for f in r["favorites_due"]], ["Shakshuka"])
+        self.assertEqual(r["avoid"], ["Tofu stir fry"])
+        self.assertIn("black bean tacos", r["cooked_last_7_days"])
+
+
 if __name__ == "__main__":
     unittest.main()

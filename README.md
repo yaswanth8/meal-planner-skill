@@ -1,6 +1,6 @@
 # Meal planner: a Claude skill
 
-Version 1.0.0 · [Changelog](CHANGELOG.md)
+Version 1.1.0 · [Changelog](CHANGELOG.md)
 
 Tell Claude who's eating and what you want to spend. It plans a week of meals around your diet, allergies and cooking time, turns it into one grocery list grouped by aisle with a cost estimate, and keeps both on a private dashboard you can tick in the store.
 
@@ -42,6 +42,9 @@ Check you have: rice, cumin, salt
 - **Safe by default.** Allergies and diets are hard rules, checked on every ingredient, including hidden ones: wheat in soy sauce, shrimp in Thai curry paste, anchovy in Worcestershire, rennet in Parmesan.
 - **Cheap because nothing is wasted.** Ingredients are shared across meals, one cook feeds two nights, fish and greens come early in the week, and Sunday clears the fridge. The list shows what you must buy in whole packs and how much of it stays in your pantry.
 - **One merged grocery list.** Amounts scaled to your household, units converted (3 cloves + 2 cloves = 1 head of garlic), pantry items moved to "check you have", grouped by aisle.
+- **Fridge first.** Tell it what you already have and when it goes off: the plan uses it early and the list only asks for what's missing.
+- **Prep plan and thaw reminders.** A short shopping-day prep list (cook the rice once for three meals, chop the onions for the week, freeze the Thursday chicken) and a reminder the night before to thaw it.
+- **Remembers favorites.** Thumbs up or down a meal; loved meals come back every few weeks and "not again" meals never do.
 - **A private dashboard.** On plans with artifacts, everything lands on one **Meal Planner** page: tonight's dinner with steps, seven day cards with recipes, a grocery checklist by aisle and a budget meter. Tick items in the store and mark meals cooked; Claude sees it.
 - **Cheapest store.** It checks only the few lines where stores differ by dollars and recommends one store for the trip. With the [price-watch skill](https://github.com/yaswanth8/price-watch-skill) installed it uses that for the checks and can watch items you buy every week. It never orders without your yes.
 - **Day to day.** "What's for dinner?", "swap Thursday", "we ate out tonight" (the fresh food moves to another night), "make it cheaper".

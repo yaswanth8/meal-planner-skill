@@ -50,6 +50,8 @@ h2 { font-size: 0.78rem; margin: 0 0 10px; text-transform: uppercase; letter-spa
 .meal input { margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer }
 .meal .slot { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted) }
 .meal .title { font-weight: 600; overflow-wrap: anywhere; font-size: 0.93rem }
+.rate button { background: none; border: 0; cursor: pointer; padding: 0 2px; opacity: .45; font-size: 14px }
+.rate button.on { opacity: 1 }
 .meal.cooked .title { color: var(--done); text-decoration: line-through }
 .meal .meta { font-size: 0.75rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
 details summary { cursor: pointer; font-size: 0.78rem; color: var(--accent); list-style: none }
@@ -190,6 +192,14 @@ button.link { border: 0; background: none; color: var(--accent); padding: 0; fon
     if (m.skipped) meta.append(el('span', 'badge', 'skipped'));
     if (m.mins) meta.append(el('span', null, m.mins + ' min'));
     if (m.servings && !m.leftover_of) meta.append(el('span', null, 'serves ' + m.servings));
+    if (m.cooked && !m.leftover_of) {
+      const rate = el('span', 'rate');
+      [['👍', 5, 'Loved it'], ['👎', 1, 'Not again']].forEach(([icon, v, label]) => {
+        const b = el('button', 'icon' + (m.rating === v ? ' on' : ''), icon); b.type = 'button'; b.title = label; b.setAttribute('aria-label', `${label}: ${m.name || 'meal'}`); b.disabled = !canWrite;
+        b.onclick = () => { const r = m.rating === v ? null : v; save(w, { meals: (w.meals || []).map(x => x.id === m.id ? { ...x, rating: r } : x) }, r ? label : 'Rating cleared') };
+        rate.append(b) });
+      meta.append(rate);
+    }
     if (meta.childNodes.length) body.append(meta);
     const det = mealDetails(m, byId); if (det) body.append(det);
     row.append(cb, body); box.append(row);
