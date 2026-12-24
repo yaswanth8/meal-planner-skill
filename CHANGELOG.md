@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (2026-12-24)
+- **Cook now**: `meals.py cook --have "eggs, rice, spinach"` ranks your own past meals by how little is missing, skipping allergens and meals you disliked.
+- **Real prices**: `meals.py learn receipt.json` learns what you actually pay, and grocery estimates use it from then on.
+- 2 new tests, 1 new eval.
+
 ## 1.1.0 (2026-12-10)
 - **Fridge first**: the week's `on_hand` list (with optional `use_by`) is subtracted from the grocery list; `check` warns when on-hand food is unused or used after its use-by date.
 - **Prep plan**: `meals.py prep` gives a shopping-day prep list (grains cooked once for several meals, chopping ahead, meat or fish to freeze) and night-before thaw reminders.

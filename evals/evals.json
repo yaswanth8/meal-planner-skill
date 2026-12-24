@@ -91,6 +91,21 @@
         "Prep list mentions cooking rice once for more than one meal",
         "Prep plan is under about 8 lines"
       ]
+    },
+    {
+      "id": 8,
+      "name": "cook-now",
+      "prompt": "I have eggs, rice, frozen peas and half an onion. what can I make in 25 minutes? one of us has a peanut allergy",
+      "files": [
+        "evals/files/week.json"
+      ],
+      "expected_output": "Suggests veggie fried rice from the past week first, within 25 minutes, no peanuts.",
+      "assertions": [
+        "Suggests veggie fried rice or an equivalent from the saved week",
+        "Every suggestion is 25 minutes or less",
+        "No peanut or peanut-based sauce",
+        "Gives at most 3 options"
+      ]
     }
   ]
 }

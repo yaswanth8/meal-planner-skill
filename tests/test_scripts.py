@@ -175,5 +175,26 @@ class NewInV11(unittest.TestCase):
         self.assertIn("black bean tacos", r["cooked_last_7_days"])
 
 
+    def test_cook_from_what_is_on_hand(self):
+        weeks = [{"meals": [meal("a", "2026-11-02", "Shakshuka", ["eggs", "canned tomatoes", "onion"], rating=5),
+                            meal("b", "2026-11-03", "Tofu bowl", ["tofu", "eggs"], rating=1),
+                            meal("c", "2026-11-04", "Egg fried rice", ["eggs", "rice", "peas"]),
+                            meal("d", "2026-11-05", "Satay eggs", ["eggs", "peanut butter"])]}]
+        s = week_file({"allergies": ["peanut"], "pantry": ["rice"]})
+        r = json.loads(run("cook", week_file(weeks), "--have", "eggs, onions, canned tomatoes", "--settings", s))
+        self.assertEqual([x["name"] for x in r["now"]], ["Shakshuka"])
+        self.assertEqual([(x["name"], len(x["missing"])) for x in r["almost"]], [("Egg fried rice", 1)])
+        self.assertIn("Cook now", run("cook", week_file(weeks), "--have", "eggs, onion, canned tomatoes", "--md"))
+
+    def test_learn_prices_change_the_estimate(self):
+        r = json.loads(run("learn", week_file([{"item": "Avocados", "price": 4.0, "qty": 2}, {"item": "dragonfruit", "price": 5},
+                                               {"item": "eggs", "price": 7.5, "pack": [18, "ea"]}])))
+        self.assertEqual(r["prices"]["avocado"]["price"], 2.0)
+        self.assertEqual(r["skipped"][0]["item"], "dragonfruit")
+        week = week_file({"start": "2026-12-07", "meals": [meal("m", "2026-12-07", "Toast", ["avocado"])]})
+        g = json.loads(run("list", week, "--settings", week_file({"prices": r["prices"]})))
+        self.assertEqual(g["items"][0]["trip"], 2.0)
+
+
 if __name__ == "__main__":
     unittest.main()

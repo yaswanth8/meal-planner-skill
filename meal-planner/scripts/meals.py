@@ -25,6 +25,14 @@ Usage:
       From past weeks (a list of week docs, or {"<id>": week}): favorites (rating 4-5 or "loved")
       not cooked in the last 3 weeks, and meals rated 1-2 or "no" to leave out.
       A meal's rating is set when the user says how it went.
+  python3 meals.py cook weeks.json --have "eggs, rice, spinach" [--mins 30] [--settings settings.json] [--md]
+      What can be cooked now: past recipes ranked by how few things are missing. Pantry items and
+      kitchen staples count as had; sauces and spices are listed to check. Allergy or diet clashes and meals rated 1-2 are left out.
+      --have also takes a JSON file: a list of names, or an on_hand list.
+  python3 meals.py learn receipt.json [--settings settings.json] [--md]
+      Learns real prices from a receipt: [{"item": "eggs", "price": 4.29, "qty": 1, "pack": [12, "ea"]}]
+      ("price" is the line total; "pack" is optional when the table knows the usual pack).
+      Prints {"prices", "changed", "skipped"}; save "prices" as settings.prices and "list" uses it.
 
 Week doc: {"start": "2026-12-07", "people": 2, "budget": 120, "currency": "USD",
   "meals": [{"id": "m1", "day": "2026-12-07", "slot": "dinner", "name": "Chickpea curry",
@@ -632,6 +640,99 @@ def ideas(weeks, today):
             "cooked_last_7_days": sorted(recent)}
 
 
+def have_list(arg):
+    """--have: a comma list, or a JSON file holding names or an on_hand list."""
+    if arg and os.path.isfile(arg):
+        arg = load(arg)
+    if isinstance(arg, dict):
+        arg = arg.get("on_hand") or []
+    if isinstance(arg, str):
+        arg = [x.strip() for x in arg.split(",")]
+    return [x.get("item", "") if isinstance(x, dict) else str(x) for x in arg or [] if x]
+
+
+def cook(weeks, have, settings, mins=None, prices_path=None):
+    weeks = list(weeks.values()) if isinstance(weeks, dict) and "meals" not in weeks else \
+        [weeks] if isinstance(weeks, dict) else list(weeks)
+    items, aliases, staples = table(prices_path)
+    got = {canon(h, items, aliases) for h in have} | {canon(p, items, aliases) for p in as_list(settings.get("pantry"))}
+    avoid = {n.lower() for n in ideas(weeks, dt.date.max)["avoid"]}
+    recipes = {}
+    for w in weeks:
+        for m in w.get("meals") or []:
+            name = re.sub(r"\(.*?\)", "", m.get("name", "")).strip()
+            if m.get("leftover_of") or not m.get("ingredients") or name.lower() in avoid:
+                continue
+            old = recipes.get(name.lower())
+            if not old or (rating_of(m) or 0, m.get("day", "")) >= (rating_of(old[1]) or 0, old[1].get("day", "")):
+                recipes[name.lower()] = (name, m, w)
+    out = []
+    for name, m, w in recipes.values():
+        if mins and (m.get("mins") or 0) > mins:
+            continue
+        rules = {k: settings.get(k) or w.get(k) for k in ("diet", "allergies", "dislikes")}
+        if check({"start": m.get("day") or "2026-01-05", "meals": [dict(m, day=m.get("day") or "2026-01-05")], **rules}, settings)["problems"]:
+            continue
+        need = []
+        for i in m["ingredients"]:
+            n = canon(i if isinstance(i, str) else i.get("item", ""), items, aliases)
+            if n and n not in staples and n not in need:
+                need.append(n)
+        lacking = [n for n in need if n not in got]
+        # a sauce or spice is usually in the cupboard: ask about it, don't count it as a shopping trip
+        maybe = [n for n in lacking if (items.get(n, {}).get("aisle") or guess_aisle(n)) == "Oils, sauces & spices"]
+        missing = [n for n in lacking if n not in maybe]
+        used = [n for n in need if n in got]
+        if used or not missing:
+            out.append({"name": name, "mins": m.get("mins"), "missing": missing, "check": maybe, "uses": used,
+                        "rating": rating_of(m), "meal": m})
+    out.sort(key=lambda r: (len(r["missing"]), -(r["rating"] or 3), -len(r["uses"]), r["mins"] or 999))
+    return {"now": [r for r in out if not r["missing"]], "almost": [r for r in out if 0 < len(r["missing"]) <= 3],
+            "note": "Matched by ingredient name, not amount: check there is enough."}
+
+
+def cook_markdown(r):
+    def line(x):
+        bits = [f"{x['mins']} min"] if x["mins"] else []
+        bits.append("need " + ", ".join(x["missing"]) if x["missing"] else "uses " + ", ".join(x["uses"]))
+        if x["check"]:
+            bits.append("check you have " + ", ".join(x["check"]))
+        return f"- {x['name']} ({'; '.join(bits)})"
+    out = []
+    if r["now"]:
+        out += ["**Cook now**"] + [line(x) for x in r["now"][:5]]
+    if r["almost"]:
+        out += ([""] if out else []) + ["**Missing a thing or two**"] + [line(x) for x in r["almost"][:5]]
+    return "\n".join(out + ["", r["note"]]) if out else "No saved recipe fits what's on hand."
+
+
+def learn(receipt, settings, prices_path=None):
+    items, aliases, _ = table(prices_path)
+    book = {k: dict(v) for k, v in (settings.get("prices") or {}).items()}
+    changed, skipped = [], []
+    for r in receipt.get("items", []) if isinstance(receipt, dict) else receipt:
+        name = canon(r.get("item", ""), items, aliases)
+        entry = {**items.get(name, {}), **book.get(name, {})}
+        pack = r.get("pack") or entry.get("pack")
+        try:
+            price = round(float(r["price"]) / float(r.get("qty") or 1), 2)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            price = 0
+        if not name or price <= 0 or not pack:
+            skipped.append({"item": r.get("item"), "why": "no price" if price <= 0 else "pack size unknown: add \"pack\""})
+            continue
+        was = entry.get("price")
+        # compare like with like: the old price scaled to this pack size
+        if was and entry.get("pack") and entry["pack"] != pack:
+            n = to_unit(pack[0], unit_of(pack[1]), unit_of(entry["pack"][1]), entry)
+            was = round(was * n / entry["pack"][0], 2) if n else None
+        book[name] = {**book.get(name, {}), "price": price, "pack": pack}
+        if "aisle" not in entry:
+            book[name]["aisle"] = guess_aisle(name)
+        changed.append({"item": name, "price": price, "pack": pack, "was": was})
+    return {"prices": book, "changed": changed, "skipped": skipped}
+
+
 def new(start, settings):
     d = dt.date.fromisoformat(start)
     monday = d - dt.timedelta(days=d.weekday())
@@ -646,13 +747,15 @@ def new(start, settings):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["new", "check", "list", "prep", "ideas"])
+    ap.add_argument("cmd", choices=["new", "check", "list", "prep", "ideas", "cook", "learn"])
     ap.add_argument("week", nargs="?")
     ap.add_argument("--start")
     ap.add_argument("--settings")
     ap.add_argument("--prices")
     ap.add_argument("--md", action="store_true")
     ap.add_argument("--today")
+    ap.add_argument("--have", default="")
+    ap.add_argument("--mins", type=int)
     a = ap.parse_args()
     settings = load(a.settings)
     if a.cmd == "new":
@@ -666,6 +769,19 @@ def main():
         if a.md:
             print(("Favorites due again: " + ", ".join(f"{f['name']} (last {f['last_cooked'] or 'a while ago'})" for f in r["favorites_due"]) + "."
                    if r["favorites_due"] else "No favorites due yet.") + (f" Leave out: {', '.join(r['avoid'])}." if r["avoid"] else ""))
+        else:
+            print(json.dumps(r, indent=1, ensure_ascii=False))
+        return
+    if a.cmd == "cook":
+        r = cook(week, have_list(a.have), settings, a.mins, a.prices)
+        print(cook_markdown(r) if a.md else json.dumps(r, indent=1, ensure_ascii=False))
+        return
+    if a.cmd == "learn":
+        r = learn(week, settings, a.prices)
+        if a.md:
+            out = [f"- {c['item']}: {c['price']:.2f}" + (f" (was {c['was']:.2f})" if c["was"] and c["was"] != c["price"] else "") for c in r["changed"]]
+            out += [f"- {s['item']}: skipped, {s['why']}" for s in r["skipped"]]
+            print("\n".join(out) or "Nothing to learn from this receipt.")
         else:
             print(json.dumps(r, indent=1, ensure_ascii=False))
         return
