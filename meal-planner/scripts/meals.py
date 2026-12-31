@@ -29,6 +29,12 @@ Usage:
       What can be cooked now: past recipes ranked by how few things are missing. Pantry items and
       kitchen staples count as had; sauces and spices are listed to check. Allergy or diet clashes and meals rated 1-2 are left out.
       --have also takes a JSON file: a list of names, or an on_hand list.
+  python3 meals.py swap week.json --meal m3 --weeks weeks.json [--settings settings.json] [--md]
+      Past recipes that could replace one meal (id, name or date): what each adds to or drops from the grocery
+      list and the change in cost, fewest new items first. Allergy and diet clashes are left out.
+  python3 meals.py use-first week.json [--today 2026-12-10] [--md]
+      Fresh food by how soon it goes off (use-by dates on hand, typical fridge life for groceries ticked as
+      bought since "shop_day") and whether a meal still to be cooked uses it in time.
   python3 meals.py learn receipt.json [--settings settings.json] [--md]
       Learns real prices from a receipt: [{"item": "eggs", "price": 4.29, "qty": 1, "pack": [12, "ea"]}]
       ("price" is the line total; "pack" is optional when the table knows the usual pack).
@@ -62,30 +68,46 @@ SKIP_UNITS = {"pinch", "dash", "to taste", "splash", "handful"}
 
 ALLERGENS = {
     "milk": ["milk", "cheese", "butter", "cream", "yogurt", "yoghurt", "whey", "ghee", "paneer", "buttermilk",
-             "mozzarella", "parmesan", "cheddar", "feta", "ricotta", "custard", "ice cream", "casein"],
-    "egg": ["egg", "eggs", "mayonnaise", "mayo", "meringue", "egg noodles"],
-    "peanut": ["peanut", "peanuts", "satay"],
+             "mozzarella", "parmesan", "cheddar", "feta", "ricotta", "custard", "ice cream", "casein", "mascarpone", "halloumi",
+             "brie", "gouda", "gruyere", "provolone", "burrata", "camembert", "pecorino", "kefir", "half-and-half", "half and half",
+             "creme fraiche", "alfredo", "queso", "raita", "lassi", "khoya", "curd", "labneh", "tzatziki"],
+    "egg": ["egg", "eggs", "mayonnaise", "mayo", "meringue", "egg noodles", "aioli", "hollandaise", "omelet", "omelette",
+            "frittata", "quiche", "shakshuka", "carbonara"],
+    "peanut": ["peanut", "peanuts", "satay", "groundnut"],
     "tree nut": ["almond", "cashew", "walnut", "pecan", "pistachio", "hazelnut", "macadamia", "pine nut",
-                 "brazil nut", "pesto", "praline", "marzipan"],
-    "soy": ["soy", "soya", "tofu", "edamame", "tempeh", "miso", "tamari"],
+                 "brazil nut", "pesto", "praline", "marzipan", "nutella", "frangipane", "nougat", "mixed nuts", "nut butter"],
+    "soy": ["soy", "soya", "tofu", "edamame", "tempeh", "miso", "tamari", "natto", "teriyaki", "hoisin"],
     "wheat": ["wheat", "flour", "bread", "pasta", "spaghetti", "penne", "noodle", "noodles", "tortilla", "couscous",
-              "pita", "bun", "naan", "breadcrumbs", "panko", "seitan", "cracker", "soy sauce", "roti", "chapati"],
+              "pita", "bun", "naan", "breadcrumbs", "panko", "seitan", "cracker", "soy sauce", "roti", "chapati",
+              "lasagna", "lasagne", "macaroni", "linguine", "fettuccine", "tagliatelle", "rigatoni", "fusilli", "orzo", "gnocchi",
+              "ravioli", "tortellini", "ramen", "udon", "semolina", "bulgur", "farro", "spelt", "baguette", "sourdough", "ciabatta",
+              "focaccia", "croissant", "bagel", "pizza", "pancake", "waffle", "dumpling", "wonton", "gyoza", "filo", "phyllo", "crouton",
+              "paratha", "puri", "suji", "rava", "maida", "atta", "teriyaki", "hoisin"],
     "fish": ["fish", "salmon", "tuna", "cod", "tilapia", "anchovy", "anchovies", "sardine", "trout", "halibut",
-             "fish sauce", "worcestershire"],
-    "shellfish": ["shrimp", "prawn", "prawns", "crab", "lobster", "scallop", "clam", "mussel", "oyster", "squid", "crawfish"],
-    "sesame": ["sesame", "tahini", "hummus"],
+             "fish sauce", "worcestershire", "mackerel", "haddock", "snapper", "sea bass", "catfish", "mahi", "swordfish", "herring",
+             "pollock", "flounder", "sole", "bonito", "dashi", "caviar", "surimi", "caesar dressing"],
+    "shellfish": ["shrimp", "prawn", "prawns", "crab", "lobster", "scallop", "clam", "mussel", "oyster", "squid", "crawfish",
+                  "crayfish", "calamari", "octopus", "langoustine", "oyster sauce", "shrimp paste"],
+    "sesame": ["sesame", "tahini", "hummus", "halva", "za'atar", "gomasio", "baba ganoush"],
 }
-ALLERGEN_ALIASES = {"dairy": "milk", "lactose": "milk", "eggs": "egg", "peanuts": "peanut", "nuts": "tree nut",
-                    "tree nuts": "tree nut", "nut": "tree nut", "gluten": "wheat", "soya": "soy", "seafood": "shellfish"}
+ALLERGENS["gluten"] = ALLERGENS["wheat"] + ["barley", "rye", "malt", "beer"]
+ALLERGENS["seafood"] = ALLERGENS["fish"] + ALLERGENS["shellfish"]
+ALLERGENS["nuts"] = ALLERGENS["tree nut"] + ALLERGENS["peanut"]  # "allergic to nuts": assume peanuts too
+ALLERGEN_ALIASES = {"dairy": "milk", "lactose": "milk", "eggs": "egg", "peanuts": "peanut", "nut": "nuts",
+                    "tree nuts": "tree nut", "soya": "soy", "celiac": "gluten", "coeliac": "gluten"}
+PRODUCE_DAYS = {"spinach": 4, "mixed greens": 4, "lettuce": 6, "berries": 3, "basil": 4, "cilantro": 6, "parsley": 7, "mushroom": 5,
+                "avocado": 3, "salmon": 2, "white fish": 2, "shrimp": 2, "fish": 2, "ground beef": 2, "ground turkey": 2, "chicken": 2,
+                "beef": 4, "pork": 4, "tofu": 5, "zucchini": 6, "bell pepper": 8, "broccoli": 6, "cauliflower": 7, "tomato": 6,
+                "cucumber": 6, "green onion": 7, "asparagus": 4, "green bean": 6, "corn": 3, "kale": 6, "yogurt": 10, "milk": 7}
 # Phrases that look like an allergen word but are not that allergen.
 SAFE = {
     "milk": ["coconut milk", "oat milk", "almond milk", "soy milk", "rice milk", "cashew milk", "peanut butter",
              "almond butter", "nut butter", "apple butter", "cocoa butter", "sunflower butter", "cream of tartar",
-             "dairy-free", "vegan"],
+             "dairy-free", "vegan", "butter bean", "butter lettuce", "butterhead", "butternut", "bean curd", "tofu curd", "cashew cream", "coconut cream"],
     "egg": ["eggplant", "egg-free"],
     "tree nut": ["coconut", "nutmeg", "butternut", "water chestnut"],
     "wheat": ["gluten-free", "rice noodle", "rice noodles", "corn tortilla", "buckwheat", "rice flour",
-              "almond flour", "coconut flour", "chickpea flour", "tamari", "gf "],
+              "almond flour", "coconut flour", "chickpea flour", "besan", "tapioca flour", "cauliflower crust", "tamari", "gf "],
     "soy": ["soy-free"],
 }
 MEAT = ["chicken", "beef", "pork", "lamb", "turkey", "bacon", "ham", "sausage", "steak", "veal", "duck", "goat",
@@ -102,6 +124,8 @@ DIETS = {
     "gluten-free": ALLERGENS["wheat"] + ["barley", "rye"],
     "dairy-free": ALLERGENS["milk"],
 }
+SAFE["gluten"] = SAFE["wheat"]
+SAFE["nuts"] = SAFE["tree nut"]
 DIET_SAFE = {"vegan": SAFE["milk"] + ["egg-free", "eggplant", "vegan"], "dairy-free": SAFE["milk"],
              "gluten-free": SAFE["wheat"], "vegetarian": ["vegetable broth", "veggie", "plant-based", "meatless", "vegan"],
              "pescatarian": ["vegetable broth", "plant-based", "meatless"], "halal": ["halal"]}
@@ -193,7 +217,9 @@ def check(week, settings):
         if m.get("leftover_of"):
             if m["leftover_of"] not in ids:
                 warnings.append(f"{label} is leftovers of {m['leftover_of']}, which is not in the plan")
-            continue
+            if not m.get("ingredients"):
+                continue
+            warnings.append(f"{label} is leftovers but lists ingredients: they are not on the grocery list")
         if not m.get("ingredients"):
             warnings.append(f"{label} has no ingredients, so it will be missing from the grocery list")
         for text in meal_texts(m):
@@ -733,6 +759,81 @@ def learn(receipt, settings, prices_path=None):
     return {"prices": book, "changed": changed, "skipped": skipped}
 
 
+def swap(week, meal_id, weeks, settings, prices_path=None):
+    """Past recipes that could replace one meal, by what they add to the shopping list and the bill."""
+    meals = week.get("meals") or []
+    old = next((m for m in meals if m.get("id") == meal_id or m.get("name", "").lower() == str(meal_id).lower() or m.get("day") == meal_id), None)
+    if not old:
+        sys.exit(f"no meal {meal_id!r} in this week")
+    weeks = list(weeks.values()) if isinstance(weeks, dict) and "meals" not in weeks else [weeks] if isinstance(weeks, dict) else list(weeks)
+    plan = lambda m: {**week, "meals": [m if x is old else x for x in meals]}
+    buy = lambda g: {x["item"] for x in g["items"] if not x["have"] and not x["staple"]}
+    base = grocery(week, settings, prices_path)
+    had, now = buy(base), {re.sub(r"\(.*?\)", "", x.get("name", "")).strip().lower() for x in meals}
+    avoid, out, seen = {n.lower() for n in ideas(weeks, dt.date.max)["avoid"]}, [], set()
+    for w in weeks:
+        for r in w.get("meals") or []:
+            name = re.sub(r"\(.*?\)", "", r.get("name", "")).strip()
+            if r.get("leftover_of") or not r.get("ingredients") or name.lower() in avoid | now | seen:
+                continue
+            seen.add(name.lower())
+            m = {**r, "id": old.get("id"), "day": old.get("day"), "slot": old.get("slot"), "cooked": False, "rating": None}
+            if old.get("servings") and r.get("servings") and not r.get("recipe_servings"):
+                m.update(recipe_servings=r["servings"], servings=old["servings"])
+            trial = plan(m)
+            before = set(check(week, settings)["problems"])
+            if [p for p in check(trial, settings)["problems"] if p not in before]:
+                continue
+            g = grocery(trial, settings, prices_path)
+            out.append({"name": name, "mins": r.get("mins"), "rating": rating_of(r), "add": sorted(buy(g) - had), "drop": sorted(had - buy(g)),
+                        "cost": round(g["total"]["trip"] - base["total"]["trip"], 2), "meal": m})
+    out.sort(key=lambda x: (len(x["add"]), x["cost"], -(x["rating"] or 3)))
+    return {"replacing": old.get("name"), "options": out[:5]}
+
+
+def swap_markdown(r):
+    if not r["options"]:
+        return "No saved recipe fits here. Suggest a new one built from what is already on the list."
+    out = [f"Instead of {r['replacing']}:"]
+    for x in r["options"]:
+        cost = "same cost" if abs(x["cost"]) < 0.5 else f"{'+' if x['cost'] > 0 else '-'}{abs(x['cost']):.2f}"
+        out.append(f"- {x['name']} ({', '.join(b for b in (str(x['mins']) + ' min' if x['mins'] else '', cost) if b)}): "
+                   + (f"add {', '.join(x['add'])}" if x["add"] else "nothing new to buy") + (f"; drop {', '.join(x['drop'])}" if x["drop"] else ""))
+    return "\n".join(out)
+
+
+def use_first(week, settings, today):
+    """Fresh food by how soon it goes off: what's on hand with a use-by date, and bought items from typical fridge life."""
+    items, aliases, _ = table(None)
+    h = household(week, settings)
+    shop = dt.date.fromisoformat(str(h.get("shop_day") or week.get("start") or today)[:10])
+    meals = [m for m in week.get("meals") or [] if not m.get("leftover_of") and not m.get("cooked")]
+    rows = {}
+    for oh in as_list(week.get("on_hand")):
+        if isinstance(oh, dict) and oh.get("use_by"):
+            rows[canon(oh["item"], items, aliases)] = (dt.date.fromisoformat(oh["use_by"][:10]), "use-by date")
+    groceries = week.get("groceries")
+    bought = [x["item"] for x in (groceries.get("items") if isinstance(groceries, dict) else None) or [] if x.get("bought")]
+    for name in bought:
+        life = next((n for k, n in PRODUCE_DAYS.items() if word_hit(name, [k])), None)
+        if life and name not in rows and "frozen" not in name and "canned" not in name:
+            rows[name] = (shop + dt.timedelta(days=life), "typical fridge life")
+    out = []
+    for name, (by, why) in rows.items():
+        used = sorted(m.get("day") or "9999" for m in meals if any(word_hit(t, [name]) for t in meal_texts(m)) and (m.get("day") or "9999") >= today.isoformat())
+        plan = "no meal left uses it" if not used else f"planned {used[0]}" + (", too late" if used[0] > by.isoformat() else "")
+        out.append({"item": name, "by": by.isoformat(), "days": (by - today).days, "from": why, "plan": plan, "act": not used or used[0] > by.isoformat()})
+    return sorted(out, key=lambda x: (x["days"], x["item"]))
+
+
+def use_first_markdown(rows):
+    if not rows:
+        return "Nothing fresh to rush. Mark groceries as bought, or add use-by dates to what's on hand."
+    when = lambda n: "past its date" if n < 0 else "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days"
+    return "\n".join(["**Use first**"] + [f"- {'**' if x['act'] else ''}{x['item']}{'**' if x['act'] else ''}: {when(x['days'])} ({x['plan']})" for x in rows[:8]]
+                     + ["", "Fridge times are typical ones: look and smell first, and when in doubt throw it out."])
+
+
 def new(start, settings):
     d = dt.date.fromisoformat(start)
     monday = d - dt.timedelta(days=d.weekday())
@@ -747,7 +848,9 @@ def new(start, settings):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["new", "check", "list", "prep", "ideas", "cook", "learn"])
+    ap.add_argument("cmd", choices=["new", "check", "list", "prep", "ideas", "cook", "learn", "swap", "use-first"])
+    ap.add_argument("--meal")
+    ap.add_argument("--weeks")
     ap.add_argument("week", nargs="?")
     ap.add_argument("--start")
     ap.add_argument("--settings")
@@ -784,6 +887,15 @@ def main():
             print("\n".join(out) or "Nothing to learn from this receipt.")
         else:
             print(json.dumps(r, indent=1, ensure_ascii=False))
+        return
+    if a.cmd in ("swap", "use-first"):
+        if a.cmd == "swap":
+            if not (a.meal and a.weeks):
+                sys.exit("swap needs --meal ID and --weeks weeks.json")
+            r, show = swap(week, a.meal, load(a.weeks), settings, a.prices), swap_markdown
+        else:
+            r, show = use_first(week, settings, dt.date.fromisoformat(a.today) if a.today else dt.date.today()), use_first_markdown
+        print(show(r) if a.md else json.dumps(r, indent=1, ensure_ascii=False))
         return
     if a.cmd == "prep":
         p = prep(week)

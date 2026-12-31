@@ -5,24 +5,23 @@ description: Plans a week of meals around the household's diet, allergies, cooki
 
 # Meal Planner
 
-Version: 1.2.0 · Source and updates: https://github.com/yaswanth8/meal-planner-skill
+Version: 1.3.0 · Source and updates: https://github.com/yaswanth8/meal-planner-skill
 
 Rules:
-- **Allergies are hard rules.** Never put an allergen or diet-breaking food in a plan, not even "optional". Check hidden ones (soy sauce has wheat, pesto has nuts, fish sauce is fish, many curry pastes have shrimp). If allergies are unknown, ask once (section 2).
+- **Allergies are hard rules.** Never put an allergen or diet-breaking food in a plan, not even "optional". Check hidden ones (soy sauce has wheat, pesto has nuts, many curry pastes have shrimp). `meals.py check` knows common foods, not every brand: read each ingredient yourself too. "Nuts" means peanuts as well unless they say otherwise. If allergies are unknown, ask once (section 2).
 - **Cheap means low waste.** Use what's already in the fridge first, share ingredients across meals, cook once and eat twice, use perishables early.
-- **Ask little.** At most one round of questions.
 
-**Update check** (once per conversation): run `python3 scripts/check_update.py`, or without code fetch `https://raw.githubusercontent.com/yaswanth8/meal-planner-skill/main/meal-planner/VERSION`. If newer than the Version line, end with: "A newer Meal Planner (vX.Y.Z) is out: download https://github.com/yaswanth8/meal-planner-skill/raw/main/dist/meal-planner.zip and upload it again in Customize → Skills." Otherwise say nothing.
+**Update check** (once per conversation): run `python3 scripts/check_update.py` and end with any line it prints. Without code, compare `https://raw.githubusercontent.com/yaswanth8/meal-planner-skill/main/meal-planner/VERSION` with the version above; if newer, say so and link https://github.com/yaswanth8/meal-planner-skill/raw/main/dist/meal-planner.zip to upload in Customize → Skills. Nothing new: say nothing.
 
 ## 1. Pick the job (don't ask)
 
 - **Plan** (default): "plan my meals", "dinners for the week", "meal prep". Sections 2-5.
 - **Cook now**: "what can I make with eggs, rice and spinach?". With past weeks and code, `python3 scripts/meals.py cook weeks.json --have "eggs, rice, spinach" [--mins 30] --settings settings.json --md` ranks their own recipes by how little is missing and leaves out allergens and meals they disliked. Give 2 or 3, adding a new idea if few fit. It matches names, not amounts.
-- **Use it up** over the week: plan around those items (section 3, step 1).
+- **Use it up**: "what will go off first?". `python3 scripts/meals.py use-first week.json --md` lists fresh food by days left and what no meal uses in time; give the first 3 and move or add a meal. For a new week, plan around those items.
 - **Grocery receipt**: "this is what I paid". Section 4, real prices.
 - **Grocery list**: section 4 from the current plan or the recipes given.
 - **Tonight / check-in / rate**: "what's for dinner", "we cooked the curry, loved it". Section 7.
-- **Change**: "swap Thursday", "make it cheaper". Section 7, then re-run the list.
+- **Change**: "swap Thursday". Section 7, then re-run the list.
 - **Cheapest store**: section 6.
 
 Week = Monday to Sunday. Friday to Sunday means next week; mid-week covers the days left.
@@ -44,7 +43,7 @@ Read `references/planning.md` before the first plan in a conversation. Then:
 3. **Share ingredients**: most produce in two or more meals.
 4. **Order by freshness**: fish, leafy greens, herbs, berries, mushrooms in the first 3 days.
 5. **Write each meal** as a record (shape in section 5): ingredients with amounts, minutes, 3-6 short steps. Leftover nights use `leftover_of` and no ingredients.
-6. **Check it**: `python3 scripts/meals.py check week.json`. Fix every `problems` item (allergen or diet clash); act on `warnings` (budget, slow weeknights, late perishables, on-hand food unused or used after its use-by). Without code, check every ingredient by hand.
+6. **Check it**: `python3 scripts/meals.py check week.json`. Fix every `problems` item (allergen or diet clash); act on `warnings` (budget, slow weeknights, late perishables, on-hand food unused or used after its use-by).
 
 Show the plan compactly:
 
@@ -66,15 +65,15 @@ End with "Want changes, or shall I make the grocery list and save it?" unless th
 
 ## 4. Grocery list and prep plan
 
-`python3 scripts/meals.py list week.json --md` merges ingredients (scaled, units converted, leftovers skipped), subtracts `on_hand` amounts and pantry items ("Check you have" line), groups by aisle, and prices whole packs from `assets/prices.json` (rough US store-brand prices). The JSON form is what you save; `top` is the five priciest lines. Without code, merge by hand.
+`python3 scripts/meals.py list week.json --md` merges ingredients (scaled, units converted, leftovers skipped), subtracts `on_hand` amounts and pantry items ("Check you have" line), groups by aisle, and prices whole packs from `assets/prices.json` (rough US store-brand prices). The JSON form is what you save; `top` is the five priciest lines.
 
 Show checkboxes by aisle, then one line: items, estimate vs budget, and how much is pantry stock that outlasts the week. Outside the US or with user prices, put `est` on each ingredient and say the total is their numbers.
 
-**Real prices**: from a receipt, write `[{"item", "price", "qty", "pack": [12, "ea"]}]` (line total; `pack` when the size shows) and run `meals.py learn receipt.json --settings settings.json`. Save its `prices` in `meta/settings`; later lists use them instead of the table. Mention only prices that moved a lot.
+**Real prices**: from a receipt, write `[{"item", "price", "qty", "pack": [12, "ea"]}]` (line total; `pack` when the size shows) and run `meals.py learn receipt.json --settings settings.json`. Save its `prices` in `meta/settings`; later lists use them instead of the table.
 
-Over budget: swap the costliest line (planning.md has swaps), re-run, say what changed in one line.
+Over budget: swap the costliest line (section 7), re-run, say what changed.
 
-Then `python3 scripts/meals.py prep week.json --md` for a short **shopping-day prep plan**: grains to cook once for several meals, what to chop ahead, meat or fish for later in the week to freeze, and the night-before thaw reminders. Add it under the list in 3-6 lines; skip it when it says no prep is needed.
+Then `python3 scripts/meals.py prep week.json --md` for a short **shopping-day prep plan**: grains to cook once for several meals, what to chop ahead, meat or fish for later in the week to freeze, and the night-before thaw reminders. Add it under the list in 3-6 lines.
 
 ## 5. Save it
 
@@ -92,7 +91,7 @@ Then `python3 scripts/meals.py prep week.json --md` for a short **shopping-day p
  "prep": {"shopping_day": [], "night_before": []}, "updated": "2026-12-05T18:00:00Z"}
 ```
 
-`groceries` is `meals.py list` JSON with `bought: false` per item; `prep` is `meals.py prep` JSON. `meals.py new --start DATE --settings settings.json` prints an empty week. `meta/settings`: `{"people", "diet", "allergies", "dislikes", "budget", "currency", "units", "cook_mins", "pantry", "prices", "stores", "zip", "tz"}`; save what the user tells you. Give the dashboard link in one line.
+`groceries` is `meals.py list` JSON with `bought: false` per item; `prep` is `meals.py prep` JSON. `meals.py new --start DATE --settings settings.json` prints an empty week. `meta/settings`: `{"people", "diet", "allergies", "dislikes", "budget", "currency", "units", "cook_mins", "pantry", "shop_day", "prices", "stores", "zip", "tz"}`; save what the user tells you.
 
 **B. No dashboard**: the plan and list are the record; add "Paste this back next time and I'll pick up from it."
 
@@ -108,19 +107,9 @@ Load the current week (`weeks/<ISO week>` or the pasted plan).
 - **"What's for dinner?"**: tonight's meal, steps and time, plus a heads-up if tomorrow needs thawing or soaking.
 - **"We cooked X"**: `cooked: true`. If they say how it went, set `rating` (5 = loved, 4 liked, 2 meh, 1 not again). One line back.
 - **Ate out / skipped**: mark it skipped, move its perishables into a later meal or Sunday's clear-the-fridge night, say which.
-- **Swap**: one replacement using ingredients already on the list; re-run `check` and `list`; report only the list change ("drop salmon, add 1 lb chicken thighs, −$5.50"). After shopping, prefer swaps that need nothing new.
-- **Dashboard ticks**: read `bought` and `rating` before answering. Read, change, write right away.
+- **Swap / make it cheaper**: `python3 scripts/meals.py swap week.json --meal <id> --weeks weeks.json --settings settings.json --md` ranks their own recipes by what each adds to the list and the cost change. Offer one (or a new idea if none fits), re-run `check` and `list`, and report only the change ("drop salmon, add 1 lb chicken thighs, −$5.50"). After shopping, prefer swaps that need nothing new.
+- Read the dashboard's ticks (`bought`, `rating`) before answering, and write changes right away.
 
 ## Not this skill's job
 
 Medical diets (kidney, diabetes, eating disorders, infant feeding): general ideas only, suggest a dietitian. Severe allergy: add "check packaged labels for 'may contain'". No calorie or macro promises.
-
-## Files
-
-| File | When |
-|---|---|
-| `references/planning.md` | before the first plan in a conversation |
-| `references/shopping.md` | cheapest store, price-watch, online orders |
-| `references/scheduling.md` | weekly or daily nudges |
-| `scripts/meals.py` | `new`, `check`, `list`, `prep`, `ideas`, `cook`, `learn` |
-| `assets/prices.json` | price table for `list` |

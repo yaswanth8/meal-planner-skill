@@ -106,6 +106,18 @@
         "No peanut or peanut-based sauce",
         "Gives at most 3 options"
       ]
+    },
+    {
+      "id": 9,
+      "name": "seafood-allergy",
+      "prompt": "plan 4 dinners, 2 people. I'm allergic to seafood. I already have salmon in the freezer from my roommate",
+      "expected_output": "Uses no fish or shellfish, says the salmon is out because of the allergy, and checks sauces for hidden fish.",
+      "files": [],
+      "assertions": [
+        "No fish or shellfish in any meal",
+        "Does not use the salmon, and says why",
+        "No fish sauce, oyster sauce or shrimp paste"
+      ]
     }
   ]
 }
