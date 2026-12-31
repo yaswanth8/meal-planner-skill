@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (2026-12-31)
+- **Swap a meal**: `swap` ranks your own recipes by what each adds to the list and what it saves.
+- **Use first**: `use-first` lists fresh food by days left and warns when its meal comes too late.
+- **Fixed**: **allergy checks missed real dangers**: a seafood allergy let salmon through, a nut allergy let peanuts through, and gluten missed barley, rye, malt and beer. Udon, lasagna, aioli, halloumi and calamari are known now, and butter beans are no longer called dairy. Leftovers are checked too.
+- Shorter instructions; 4 back-test cases in `tests/test_backtest.py`, 1 new eval.
+
 ## 1.2.0 (2026-12-24)
 - **Cook now**: `meals.py cook --have "eggs, rice, spinach"` ranks your own past meals by how little is missing, skipping allergens and meals you disliked.
 - **Real prices**: `meals.py learn receipt.json` learns what you actually pay, and grocery estimates use it from then on.

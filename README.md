@@ -1,6 +1,6 @@
 # Meal planner: a Claude skill
 
-Version 1.2.0 · [Changelog](CHANGELOG.md)
+Version 1.3.0 · [Changelog](CHANGELOG.md)
 
 Tell Claude who's eating and what you want to spend. It plans a week of meals around your diet, allergies and cooking time, turns it into one grocery list grouped by aisle with a cost estimate, and keeps both on a private dashboard you can tick in the store.
 
@@ -39,6 +39,8 @@ Dairy & eggs
 Check you have: rice, cumin, salt
 ```
 
+- **Swap without waste.** "Swap Thursday" picks one of your own meals that needs the least extra shopping.
+- **What to eat first.** Which fresh food goes off soonest, and whether its meal comes in time.
 - **What can I cook now?** Tell it what's in the fridge and it picks from meals you've made, with the fewest things missing.
 - **Estimates that learn.** Share a grocery receipt and the next list uses the prices you really pay.
 - **Safe by default.** Allergies and diets are hard rules, checked on every ingredient, including hidden ones: wheat in soy sauce, shrimp in Thai curry paste, anchovy in Worcestershire, rennet in Parmesan.

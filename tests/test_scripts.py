@@ -42,7 +42,7 @@ class Check(unittest.TestCase):
         self.assertFalse(r["ok"])
         text = " ".join(r["problems"])
         self.assertIn("peanut", text)
-        self.assertIn("wheat (soy sauce)", text)
+        self.assertIn("gluten (soy sauce)", text)
 
     def test_lookalikes_are_not_allergens(self):
         r = self.check([meal("m1", "2026-12-07", "Squash curry",
